@@ -340,34 +340,45 @@ const Site = (() => {
     sync();
   }
 
-  function bindDock() {
-    const dock = document.getElementById("dock");
-    if (!dock) return;
-    const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const targets = () => [...dock.querySelectorAll(".dock-item, .dock-brand")];
-    dock.addEventListener("pointermove", (event) => {
-      if (!fine.matches || reduce.matches) return;
-      const box = dock.getBoundingClientRect();
-      const bar = box.width > box.height;
-      targets().forEach((item) => {
-        const rect = item.getBoundingClientRect();
-        const center = bar ? rect.left + rect.width / 2 : rect.top + rect.height / 2;
-        const pointer = bar ? event.clientX : event.clientY;
-        const dist = Math.abs(pointer - center);
-        const reach = 92;
-        const scale = dist >= reach ? 1 : 1 + (1 - dist / reach) * 0.34;
-        item.style.transform = scale === 1 ? "" : `scale(${scale.toFixed(3)})`;
-      });
+  const PALETTE_KEY = "prompt-gallery-palette";
+
+  function savedPalette() {
+    try {
+      return localStorage.getItem(PALETTE_KEY) === "paper" ? "paper" : "blue";
+    } catch (_error) {
+      return "blue";
+    }
+  }
+
+  function applyPalette(palette) {
+    const next = palette === "paper" ? "paper" : "blue";
+    document.documentElement.dataset.palette = next;
+    document.querySelectorAll("[data-palette-choice]").forEach((button) => {
+      const on = button.getAttribute("data-palette-choice") === next;
+      button.classList.toggle("is-on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    dock.addEventListener("pointerleave", () => {
-      targets().forEach((item) => { item.style.transform = ""; });
+    placeLiquids();
+  }
+
+  function bindPalette() {
+    applyPalette(savedPalette());
+    document.querySelectorAll("[data-palette-choice]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const next = button.getAttribute("data-palette-choice") === "paper" ? "paper" : "blue";
+        try { localStorage.setItem(PALETTE_KEY, next); } catch (_error) {}
+        if (next === "paper" && document.documentElement.dataset.theme === "dark") {
+          try { localStorage.setItem(THEME_KEY, "light"); } catch (_error) {}
+          applyTheme("light");
+        }
+        applyPalette(next);
+      });
     });
   }
 
   function start() {
     bindTheme();
-    bindDock();
+    bindPalette();
     bindLiquid();
     bindToTop();
     window.addEventListener("hashchange", () => { showRoute(parseHash()); });

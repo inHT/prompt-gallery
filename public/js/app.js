@@ -733,7 +733,6 @@ function bind() {
       $("translate-all").disabled = false;
     }
   });
-  $("settings-btn").addEventListener("click", openSettings);
   $("grid").addEventListener("click", (event) => {
     const card = event.target.closest(".card");
     if (card) openReader(card.dataset.id, card.querySelector("img"));
@@ -855,34 +854,6 @@ function bind() {
   $("copy-negative-zh").addEventListener("click", () => copyText((activeItem() || {}).negativeTranslation || ""));
   $("delete-item").addEventListener("click", () => {
     removeActive().catch((error) => toast(error.message));
-  });
-  $("settings-close").addEventListener("click", () => $("settings").close());
-  $("settings-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    $("settings-msg").textContent = "保存中…";
-    try {
-      state.health = {
-        ...state.health,
-        ...(await api("/api/settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ appid: $("appid").value.trim(), key: $("appkey").value.trim() }),
-        })),
-      };
-      $("settings-msg").textContent = "已保存";
-      showBanner();
-    } catch (error) {
-      $("settings-msg").textContent = error.message;
-    }
-  });
-  $("restore-samples").addEventListener("click", async () => {
-    try {
-      const data = await api("/api/samples/restore", { method: "POST" });
-      await loadGallery();
-      toast(data.added ? `已恢复 ${data.added} 张示例` : "示例图都在");
-    } catch (error) {
-      toast(error.message);
-    }
   });
   $("gate-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1056,6 +1027,41 @@ function gallerySection(config) {
     onRoute(_ctx, rest) { openFromRoute(rest); },
   };
 }
+
+function bindSettings() {
+  const button = $("settings-btn");
+  if (button) button.addEventListener("click", openSettings);
+  $("settings-close").addEventListener("click", () => $("settings").close());
+  $("settings-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("settings-msg").textContent = "保存中…";
+    try {
+      state.health = {
+        ...state.health,
+        ...(await api("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ appid: $("appid").value.trim(), key: $("appkey").value.trim() }),
+        })),
+      };
+      $("settings-msg").textContent = "已保存";
+      showBanner();
+    } catch (error) {
+      $("settings-msg").textContent = error.message;
+    }
+  });
+  $("restore-samples").addEventListener("click", async () => {
+    try {
+      const data = await api("/api/samples/restore", { method: "POST" });
+      await loadGallery();
+      toast(data.added ? `已恢复 ${data.added} 张示例` : "示例图都在");
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+}
+
+bindSettings();
 
 Site.register(gallerySection({
   id: "prompts",

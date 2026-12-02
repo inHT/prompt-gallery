@@ -321,7 +321,7 @@ def baidu_translate(text: str) -> str:
     appid, key = load_credentials()
     if not appid or not key:
         missing = "APP ID" if not appid else "密钥"
-        raise TranslateError(f"还没有配置百度翻译{missing}。点右上角设置补上。")
+        raise TranslateError(f"还没有配置百度翻译{missing}。点左侧导航里的设置补上。")
     parts = split_chunks(text.strip())
     if not parts:
         return ""
@@ -1049,7 +1049,7 @@ def main() -> None:
         url = f"http://127.0.0.1:{args.port}/"
     print(f"提示词图库已启动：{url}", flush=True)
     if status["hasKey"] and not status["hasAppId"]:
-        print("翻译尚未就绪：已读到密钥，还缺少百度翻译 APP ID。可在网页右上角「设置」里补上。", flush=True)
+        print("翻译尚未就绪：已读到密钥，还缺少百度翻译 APP ID。可在左侧导航的「设置」里补上。", flush=True)
     elif not status["hasKey"] or not status["hasAppId"]:
         print("翻译尚未就绪：请在 百度翻译api.txt 或网页设置里填写 APP ID 和密钥。", flush=True)
     else:

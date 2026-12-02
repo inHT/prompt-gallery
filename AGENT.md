@@ -4,7 +4,7 @@
 
 ## 这是什么
 
-个人站点。提示词图库是其中一个板块：看 AI 图片、读出图片里的提示词、用百度翻译成中文，并允许用户改译文。我的图用同一套阅读器，只看用户自己添加的图。LoRA 参数是另一个板块：浏览模型的样例图、底模、简介和网址，也可以自己添加或删除。新板块在 `Site.start()` 之前调用 `Site.register`，登记格式写在 `public/js/site.js` 顶部，模板在 `public/js/sections/template.js`。Dock、按钮、卡片、空态和进入动画由站点壳提供，不要另做一套视觉。外观偏好只存在浏览器的 `localStorage` 键 `prompt-gallery-theme`，图库数据仍然不进本地存储。
+个人站点。提示词图库是其中一个板块：看 AI 图片、读出图片里的提示词、用百度翻译成中文，并允许用户改译文。我的图用同一套阅读器，只看用户自己添加的图。LoRA 参数是另一个板块：浏览模型的样例图、底模、简介和网址，也可以自己添加或删除。新板块在 `Site.start()` 之前调用 `Site.register`，登记格式写在 `public/js/site.js` 顶部，模板在 `public/js/sections/template.js`。Dock、按钮、卡片、空态和进入动画由站点壳提供，不要另做一套视觉。外观偏好只存在浏览器的 `localStorage`：`prompt-gallery-theme` 是浅色或深色，`prompt-gallery-palette` 是 `blue` 或 `paper`。图库数据仍然不进本地存储。
 
 页面是静态 HTML / CSS / JS，没有构建步骤。旁边有一个只依赖 Python 标准库的小服务，负责读元数据、代理翻译、把图库写到磁盘。不要引入 npm、打包工具或第三方 Python 包，除非用户明确要求。生成示例图的 `scripts/build_samples.py` 才会用到 Pillow，服务器运行不需要它。
 
