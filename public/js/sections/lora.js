@@ -141,10 +141,22 @@
     flyer.style.top = rect.top + "px";
     flyer.style.width = rect.width + "px";
     flyer.style.height = rect.height + "px";
+    flyer.style.transform = "none";
+  }
+
+  function coverFlight(from, to) {
+    if (!from.width || !from.height || !to.width || !to.height) return null;
+    const scale = Math.max(from.width / to.width, from.height / to.height);
+    if (!isFinite(scale) || scale <= 0) return null;
+    return {
+      scale,
+      startX: from.left + (from.width - to.width * scale) / 2,
+      startY: from.top + (from.height - to.height * scale) / 2,
+    };
   }
 
   function bloomNodes() {
-    return [document.getElementById("lora-blur"), reader.querySelector(".stage-shade"), reader.querySelector(".sheet")];
+    return [document.getElementById("lora-blur"), reader.querySelector(".stage-shade")];
   }
 
   function localCenter(el, rect) {
@@ -202,6 +214,7 @@
     if (flyer) {
       flyer.hidden = true;
       flyer.style.transition = "none";
+      flyer.style.transform = "none";
     }
     if (reader) reader.classList.remove("is-morphing");
     clearBloom();
@@ -225,11 +238,26 @@
       if (token !== morphToken || !reader || !reader.open) return;
       const view = document.getElementById("lora-viewport").getBoundingClientRect();
       const to = containedRect(view, sourceImg.naturalWidth, sourceImg.naturalHeight);
+      const flight = coverFlight(from, to);
+      if (!flight) {
+        reader.classList.remove("is-morphing");
+        flyer.hidden = true;
+        return;
+      }
       armBloom(to);
-      flyer.style.transition = `left ${moveMs}ms ${moveEase}, top ${moveMs}ms ${moveEase}, width ${moveMs}ms ${moveEase}, height ${moveMs}ms ${moveEase}, border-radius ${moveMs}ms ${moveEase}`;
+      flyer.style.transition = "none";
       flyer.style.objectFit = "contain";
+      flyer.style.left = "0px";
+      flyer.style.top = "0px";
+      flyer.style.width = to.width + "px";
+      flyer.style.height = to.height + "px";
+      flyer.style.transformOrigin = "0 0";
+      flyer.style.borderRadius = (18 / flight.scale) + "px";
+      flyer.style.transform = `translate(${flight.startX}px, ${flight.startY}px) scale(${flight.scale})`;
+      flyer.offsetWidth;
+      flyer.style.transition = `transform ${moveMs}ms ${moveEase}, border-radius ${moveMs}ms ${moveEase}`;
       flyer.style.borderRadius = "2px";
-      placeFlyer(to);
+      flyer.style.transform = `translate(${to.left}px, ${to.top}px) scale(1)`;
       later(() => {
         if (token !== morphToken || !reader || !reader.open) return;
         reader.classList.add("is-bloom");
@@ -238,6 +266,7 @@
         if (token !== morphToken || !reader || !reader.open) return;
         flyer.hidden = true;
         flyer.style.transition = "none";
+        flyer.style.transform = "none";
         reader.classList.remove("is-morphing");
         reader.classList.add("is-bloom");
         later(() => {
@@ -260,7 +289,8 @@
     const src = images[state.imageIndex] || "";
     photo.src = src;
     photo.alt = item.name || "";
-    blur.style.backgroundImage = src ? `url("${src}")` : "";
+    const blurImg = blur.querySelector("img");
+    if (blurImg && blurImg.getAttribute("src") !== src) blurImg.src = src;
     frame.textContent = images.length ? `${state.imageIndex + 1} / ${images.length}` : "没有样例图";
     document.getElementById("lora-prev").hidden = images.length < 2;
     document.getElementById("lora-next").hidden = images.length < 2;
@@ -368,7 +398,7 @@
     reader.innerHTML = `<img id="lora-flyer" class="morph-flyer" alt="" hidden>
       <div class="reader-layout">
         <section class="stage">
-          <div id="lora-blur" class="stage-blur" aria-hidden="true"></div>
+          <div id="lora-blur" class="stage-blur" aria-hidden="true"><span><img alt=""></span></div>
           <div class="stage-shade" aria-hidden="true"></div>
           <button type="button" id="lora-prev" class="nav-btn prev">上一张</button>
           <button type="button" id="lora-next" class="nav-btn next">下一张</button>

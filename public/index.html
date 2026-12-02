@@ -34,13 +34,7 @@
 
   <section id="view-prompts" class="view" hidden>
   <header class="top">
-    <div class="brand">
-      <span class="mark" aria-hidden="true">词</span>
-      <div>
-        <p class="eyebrow">AI 图片提示词</p>
-        <h1>看图，读提示词</h1>
-      </div>
-    </div>
+    <h1 class="sr" id="gallery-title">看图，读提示词</h1>
     <div class="tools">
       <label class="search">
         <span class="sr">搜索</span>
@@ -85,7 +79,7 @@
     <img id="morph-flyer" class="morph-flyer" alt="" hidden>
     <div class="reader-layout">
       <section class="stage">
-        <div id="stage-blur" class="stage-blur" aria-hidden="true"></div>
+        <div id="stage-blur" class="stage-blur" aria-hidden="true"><span><img alt=""></span></div>
         <div class="stage-shade" aria-hidden="true"></div>
         <button type="button" id="prev-item" class="nav-btn prev" aria-label="上一张">上一张</button>
         <button type="button" id="next-item" class="nav-btn next" aria-label="下一张">下一张</button>
@@ -204,12 +198,14 @@
   </dialog>
 
   <div id="drop" class="drop" hidden>松开即可添加图片</div>
+  <button type="button" id="to-top" class="to-top" tabindex="-1" aria-hidden="true" aria-label="回到顶部">顶部</button>
   <div id="toast" class="toast" hidden role="status"></div>
   <noscript><p class="banner">需要启用 JavaScript。</p></noscript>
   <script src="js/site.js"></script>
   <script src="js/app.js"></script>
   <!-- 新板块脚本放在下一行之前，并在脚本里调用 Site.register。模板见 js/sections/template.js。 -->
   <script src="js/sections/lora.js"></script>
+  <script src="js/sections/mine.js"></script>
   <script>Site.start();</script>
 </body>
 </html>

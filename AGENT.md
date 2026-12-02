@@ -1,10 +1,10 @@
 # AGENT.md
 
-给后续接手这个仓库的 AI。先读本文件，再改代码。部署步骤在 `部署交接.md`，不要把两份文档写成重复的操作手册。
+给后续接手这个仓库的 AI。先读本文件，再改代码。画面和动画以 `DESIGN.md` 为准。部署步骤在 `部署交接.md`，不要把两份文档写成重复的操作手册。
 
 ## 这是什么
 
-个人站点。提示词图库是其中一个板块：看 AI 图片、读出图片里的提示词、用百度翻译成中文，并允许用户改译文。LoRA 参数是另一个板块：浏览模型的样例图、底模、简介和网址，也可以自己添加或删除。新板块在 `Site.start()` 之前调用 `Site.register`，登记格式写在 `public/js/site.js` 顶部，模板在 `public/js/sections/template.js`。页头、按钮、卡片、空态和进入动画由站点壳提供，不要另做一套视觉。
+个人站点。提示词图库是其中一个板块：看 AI 图片、读出图片里的提示词、用百度翻译成中文，并允许用户改译文。我的图用同一套阅读器，只看用户自己添加的图。LoRA 参数是另一个板块：浏览模型的样例图、底模、简介和网址，也可以自己添加或删除。新板块在 `Site.start()` 之前调用 `Site.register`，登记格式写在 `public/js/site.js` 顶部，模板在 `public/js/sections/template.js`。页头、按钮、卡片、空态和进入动画由站点壳提供，不要另做一套视觉。
 
 页面是静态 HTML / CSS / JS，没有构建步骤。旁边有一个只依赖 Python 标准库的小服务，负责读元数据、代理翻译、把图库写到磁盘。不要引入 npm、打包工具或第三方 Python 包，除非用户明确要求。生成示例图的 `scripts/build_samples.py` 才会用到 Pillow，服务器运行不需要它。
 
@@ -16,7 +16,7 @@
 | --- | --- |
 | `server.py` | HTTP 服务。按 `__file__` 定位项目根，不依赖当前工作目录 |
 | `prompt_meta.py` | 从 PNG / JPEG / WebP 字节里提取提示词。上传和示例图生成都走这里 |
-| `public/` | 唯一对浏览器开放的目录。`index.html` 是站点壳，`css/theme.css` 是壳和进入动画，`css/app.css` 是共用组件和提示词阅读器，`css/lora.css` 是 LoRA 弹窗，`js/site.js` 登记板块，`js/app.js` 是提示词板块，`js/sections/lora.js` 是 LoRA 板块，`js/sections/template.js` 是新板块模板，`samples/` 是提示词示例图，`lora-samples/` 是 LoRA 示例图 |
+| `public/` | 唯一对浏览器开放的目录。`index.html` 是站点壳，`css/theme.css` 是壳和进入动画，`css/app.css` 是共用组件和提示词阅读器，`css/lora.css` 是 LoRA 弹窗，`js/site.js` 登记板块，`js/app.js` 是提示词阅读器（提示词和我的图共用），`js/sections/mine.js` 登记我的图，`js/sections/lora.js` 是 LoRA 板块，`js/sections/template.js` 是新板块模板，`samples/` 是提示词示例图，`lora-samples/` 是 LoRA 示例图 |
 | `public/samples/` | 6 张预生成 JPEG 和 `manifest.json`。首次没有 `data/gallery.json` 时用它做种子 |
 | `data/gallery.json` | 图库正文。提示词、译文、模型信息都在这里。运行时生成，已在 `.gitignore` |
 | `data/images/` | 用户上传的原图，文件名是 32 位 hex 加扩展名 |
@@ -28,6 +28,7 @@
 | `start.bat` / `start.sh` | 启动脚本 |
 | `scripts/smoke_test.py` | 服务已启动时的接口冒烟测试 |
 | `scripts/build_samples.py` | 从本机测试图重建 `public/samples/`。默认源目录是 `D:\AI\.AI生图\带工作流的图片` |
+| `DESIGN.md` | 画面和动画规范。改界面先对照这份，不要另起一套视觉 |
 | `部署交接.md` | 给有 SSH 的部署代理：端口、Nginx、systemd、百度 IP 白名单 |
 
 改 Python 后必须重启服务，进程不会自动重载。只改 `public/` 里的文件，刷新浏览器即可。
@@ -41,7 +42,7 @@
 - `translationFrom` / `negativeFrom`：`baidu`（接口译文）、`copy`（原文主要是中文，直接抄入）、`manual`（用户改过）。`manual` 时，非强制翻译不能覆盖。
 - `meta`：模型、LoRA、种子、步数、CFG、采样器、宽高。
 - `image`：`/samples/01.jpg` 或 `/media/<id>.png`。
-- `sample`：示例图为 true。删除示例只删记录，不删 `public/samples/` 里的文件。删除上传会同时删 `data/images/` 里的原图。
+- `sample`：示例图为 true。删除示例只删记录，不删 `public/samples/` 里的文件。删除上传会同时删 `data/images/` 里的原图。我的图板块读的是同一份列表，跳过 `sample` 为 true 的记录。
 
 写 `gallery.json` 要用临时文件再替换，沿用 `server.py` 里的 `save_gallery`。不要手改坏 JSON。文件损坏时服务会拒绝启动，不会自动清空。
 
@@ -91,6 +92,12 @@ ComfyUI 要顺着采样器的 `positive` / `negative` 连线走，不要在整�
 
 设置了 `ACCESS_TOKEN` 之后，除 `/api/health` 和静态页面外，上述接口、`/media/` 和 `/lora-media/` 都要登录。`public/samples/` 和 `public/lora-samples/` 仍是静态文件。
 
+## 我的图板块
+
+地址是 `#/mine`，点开某一张是 `#/mine/<id>`。脚本是 `public/js/sections/mine.js`。它和提示词板块共用 `view-prompts`、阅读器、上传和翻译，不要再复制一套弹窗或配色。
+
+列表只保留 `sample` 不为 true 的记录。示例图仍在「提示词」里。自己添加的图两边都能看到。这个板块的设置里不显示「恢复示例图」。
+
 ## LoRA 板块
 
 地址是 `#/lora`，点开某一条是 `#/lora/<id>`。界面在 `public/js/sections/lora.js`，弹窗样式在 `public/css/lora.css`。卡片、按钮、空态和从缩略图飞入弹窗的动画沿用提示词阅读器那一套，不要另做视觉。
@@ -116,6 +123,7 @@ python scripts/fetch_lora_samples.py
 - `start.bat` 不要加入 `chcp 65001`。Windows 的 cmd 会在切换代码页后把后续命令读乱，双击窗口会一闪退出。脚本保持 ASCII。需要 UTF-8 输出时用已经写好的 `PYTHONUTF8` 和 `PYTHONIOENCODING`。
 - 不要把 `百度翻译api.txt`、`server.py`、`data/` 放进可被静态访问的目录。
 - 前端插入提示词、文件名、译文、LoRA 名称和简介时继续走 `textContent` 或先转义。提示词图片地址只允许 `/samples/` 和 `/media/` 下的安全文件名。LoRA 图片地址只允许 `/lora-samples/` 和 `/lora-media/` 下的安全文件名。
+- 提示词和我的图共用 `#view-prompts` 和 `#reader`。不要再复制一套阅读器。我的图只按 `sample` 过滤。
 - 上传是逐张 `await` 的。不要改成不读完 body 的连接复用，否则下一张图会吃到上一张的数据。
 - 界面要同时能看图、原文和译文，并在窄屏下改成上下排列。原文和译文都要能改，译文是主要编辑区。
 
@@ -129,4 +137,4 @@ python scripts/smoke_test.py
 
 它会检查健康接口、凭据文件不能被下载、示例图、上传、保存译文、没有 APP ID 时翻译失败、以及一张真实 ComfyUI PNG。冒烟测试会删除自己上传的图。
 
-再手动看这些事：画廊里不同图片的提示词不同；点开一张图能同时看到图片和两边文字；改译文后刷新还在。LoRA 板块能看到示例，点开有样例图、底模、简介和链接；自己添加一条后刷新还在，删除后不再出现。Python 改动要先重启再测。
+再手动看这些事：画廊里不同图片的提示词不同；点开一张图能同时看到图片和两边文字；改译文后刷新还在。我的图里看不到示例；在那里添加一张后刷新还在，提示词板块里也能看到，删掉后两边都没有。LoRA 板块能看到示例，点开有样例图、底模、简介和链接；自己添加一条后刷新还在，删除后不再出现。Python 改动要先重启再测。

@@ -49,6 +49,7 @@ code { font-family: Consolas, "Sarasa Mono SC", monospace; font-size: 0.92em; }
   align-items: flex-end;
   padding: 22px 28px 16px;
 }
+#view-prompts > .top { justify-content: flex-end; }
 .brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .mark {
   width: 44px;
@@ -250,9 +251,11 @@ dialog::backdrop {
   z-index: 40;
   margin: 0;
   pointer-events: none;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 18px;
   box-shadow: 0 22px 50px rgba(20, 12, 8, 0.35);
+  transform-origin: 0 0;
+  will-change: transform;
 }
 #reader[open] { display: flex; }
 #reader:fullscreen {
@@ -284,10 +287,8 @@ dialog::backdrop {
 .stage-blur, .stage-shade, .stage-info { transition: opacity 0.36s ease; }
 #reader.is-morphing .stage-blur,
 #reader.is-morphing .stage-shade,
-#reader.is-morphing .sheet,
 #reader.is-bloom .stage-blur,
-#reader.is-bloom .stage-shade,
-#reader.is-bloom .sheet {
+#reader.is-bloom .stage-shade {
   --bloom: var(--bloom-from);
   opacity: 0;
   -webkit-mask-image: radial-gradient(circle at var(--ox, 50%) var(--oy, 50%), #000 calc(var(--bloom) - 160px), transparent var(--bloom));
@@ -295,19 +296,44 @@ dialog::backdrop {
   transition: none;
 }
 #reader.is-bloom .stage-blur,
-#reader.is-bloom .stage-shade,
-#reader.is-bloom .sheet {
+#reader.is-bloom .stage-shade {
   --bloom: var(--bloom-end);
   opacity: 1;
   transition: --bloom 0.64s cubic-bezier(0.22, 0.55, 0.2, 1);
 }
+#reader.is-morphing .sheet,
+#lora-reader.is-morphing .sheet {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+#reader.is-bloom .sheet,
+#lora-reader.is-bloom .sheet {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.42s ease, transform 0.5s cubic-bezier(0.22, 0.55, 0.2, 1);
+}
 .stage-blur {
   position: absolute;
-  inset: -12%;
-  background-position: center;
-  background-size: cover;
-  filter: blur(32px) brightness(0.55);
-  transform: scale(1.08);
+  inset: -18%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stage-blur span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%) scale(42);
+  transform-origin: center;
+}
+.stage-blur img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  max-width: none;
+  object-fit: cover;
+  filter: blur(1.2px) brightness(0.55);
 }
 .stage-shade {
   position: absolute;

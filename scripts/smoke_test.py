@@ -49,7 +49,7 @@ def main():
 
     status, _headers, body = request("GET", "/")
     html = body.decode("utf-8")
-    assert status == 200 and "看图，读提示词" in html
+    assert status == 200 and "看图，读提示词" in html and 'src="js/sections/mine.js"' in html
 
     status, _headers, _body = request("GET", "/%E7%99%BE%E5%BA%A6%E7%BF%BB%E8%AF%91api.txt")
     assert status == 404

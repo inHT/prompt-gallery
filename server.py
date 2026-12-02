@@ -985,7 +985,7 @@ class Handler(BaseHTTPRequestHandler):
         if target.parent != IMAGES.resolve() or not target.is_file():
             self.send_error(404)
             return
-        self.serve_file(target, cache=False)
+        self.serve_file(target, cache=True)
 
     def serve_static(self, path: str) -> None:
         if path == "/":

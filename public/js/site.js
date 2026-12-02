@@ -218,7 +218,25 @@ const Site = (() => {
     }
   }
 
+  function bindToTop() {
+    const button = document.getElementById("to-top");
+    if (!button) return;
+    const sync = () => {
+      const on = window.scrollY > 360;
+      button.classList.toggle("is-on", on);
+      button.tabIndex = on ? 0 : -1;
+      button.setAttribute("aria-hidden", on ? "false" : "true");
+    };
+    window.addEventListener("scroll", sync, { passive: true });
+    button.addEventListener("click", () => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    });
+    sync();
+  }
+
   function start() {
+    bindToTop();
     window.addEventListener("hashchange", () => { showRoute(parseHash()); });
     showRoute(parseHash());
   }

@@ -2,6 +2,8 @@ const state = {
   items: [],
   query: "",
   filter: "all",
+  scope: "all",
+  sectionId: "prompts",
   activeId: null,
   health: null,
   editingPositive: false,
@@ -11,6 +13,15 @@ const state = {
   panX: 0,
   panY: 0,
   saveTimer: 0,
+};
+
+const galleryIds = new Set();
+
+let sectionConfig = {
+  id: "prompts",
+  scope: "all",
+  emptyTitle: "图库还是空的",
+  emptyBody: "添加 PNG、JPEG 或 WebP。ComfyUI 和 WebUI 写在图片里的提示词会被读出来。",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -61,9 +72,14 @@ function toast(message) {
   Site.toast(message);
 }
 
+function scopedItems() {
+  if (state.scope === "own") return state.items.filter((item) => !item.sample);
+  return state.items;
+}
+
 function visibleItems() {
   const query = state.query.trim().toLowerCase();
-  return state.items.filter((item) => {
+  return scopedItems().filter((item) => {
     if (state.filter === "todo" && hasTranslation(item)) return false;
     if (state.filter === "done" && !hasTranslation(item)) return false;
     if (!query) return true;
@@ -80,13 +96,15 @@ function activeItem() {
 
 function render() {
   const items = visibleItems();
-  const total = state.items.length;
-  const done = state.items.filter(hasTranslation).length;
-  $("count").textContent = total ? `${total} 张 · ${done} 张已有译文` : "";
+  const pool = scopedItems();
+  const done = pool.filter(hasTranslation).length;
+  $("count").textContent = pool.length ? `${pool.length} 张 · ${done} 张已有译文` : "";
   if (!items.length) {
-    $("grid").innerHTML = total
+    const emptyTitle = sectionConfig.emptyTitle || "图库还是空的";
+    const emptyBody = sectionConfig.emptyBody || "添加 PNG、JPEG 或 WebP。ComfyUI 和 WebUI 写在图片里的提示词会被读出来。";
+    $("grid").innerHTML = pool.length
       ? `<div class="empty"><h2>没有匹配的图片</h2><p>换个词，或者切回「全部」。</p></div>`
-      : `<div class="empty"><h2>图库还是空的</h2><p>添加 PNG、JPEG 或 WebP。ComfyUI 和 WebUI 写在图片里的提示词会被读出来。</p></div>`;
+      : `<div class="empty"><h2>${esc(emptyTitle)}</h2><p>${esc(emptyBody)}</p></div>`;
     return;
   }
   $("grid").innerHTML = items.map((item) => {
@@ -238,7 +256,8 @@ function syncFrame(item) {
     const width = img.naturalWidth || Number(meta.width) || 0;
     const height = img.naturalHeight || Number(meta.height) || 0;
     $("frame-res").textContent = width && height ? `${width} × ${height}` : "";
-    $("stage-blur").style.backgroundImage = next ? `url("${next}")` : "";
+    const blur = $("stage-blur").querySelector("img");
+    if (blur && blur.getAttribute("src") !== next) blur.src = next || "";
   };
   const items = visibleItems();
   const index = items.findIndex((entry) => entry.id === item.id);
@@ -250,7 +269,7 @@ function syncFrame(item) {
     img.src = next;
   }
   if (img.complete) paint();
-  preloadAround(item);
+  if (!$("reader").classList.contains("is-morphing")) preloadAround(item);
 }
 
 function setMode(mode) {
@@ -284,10 +303,22 @@ function placeFlyer(rect) {
   flyer.style.top = rect.top + "px";
   flyer.style.width = rect.width + "px";
   flyer.style.height = rect.height + "px";
+  flyer.style.transform = "none";
+}
+
+function coverFlight(from, to) {
+  if (!from.width || !from.height || !to.width || !to.height) return null;
+  const scale = Math.max(from.width / to.width, from.height / to.height);
+  if (!isFinite(scale) || scale <= 0) return null;
+  return {
+    scale,
+    startX: from.left + (from.width - to.width * scale) / 2,
+    startY: from.top + (from.height - to.height * scale) / 2,
+  };
 }
 
 function bloomNodes() {
-  return [$("stage-blur"), document.querySelector("#reader .stage-shade"), document.querySelector("#reader .sheet")];
+  return [$("stage-blur"), document.querySelector("#reader .stage-shade")];
 }
 
 function localCenter(el, rect) {
@@ -345,6 +376,7 @@ function stopMorph() {
   const flyer = $("morph-flyer");
   flyer.hidden = true;
   flyer.style.transition = "none";
+  flyer.style.transform = "none";
   $("reader").classList.remove("is-morphing");
   clearBloom();
 }
@@ -368,11 +400,26 @@ function playMorph(sourceImg) {
     if (token !== morphToken || !reader.open) return;
     const view = $("viewport").getBoundingClientRect();
     const to = containedRect(view, sourceImg.naturalWidth, sourceImg.naturalHeight);
+    const flight = coverFlight(from, to);
+    if (!flight) {
+      reader.classList.remove("is-morphing");
+      flyer.hidden = true;
+      return;
+    }
     armBloom(to);
-    flyer.style.transition = `left ${moveMs}ms ${moveEase}, top ${moveMs}ms ${moveEase}, width ${moveMs}ms ${moveEase}, height ${moveMs}ms ${moveEase}, border-radius ${moveMs}ms ${moveEase}`;
+    flyer.style.transition = "none";
     flyer.style.objectFit = "contain";
+    flyer.style.left = "0px";
+    flyer.style.top = "0px";
+    flyer.style.width = to.width + "px";
+    flyer.style.height = to.height + "px";
+    flyer.style.transformOrigin = "0 0";
+    flyer.style.borderRadius = (18 / flight.scale) + "px";
+    flyer.style.transform = `translate(${flight.startX}px, ${flight.startY}px) scale(${flight.scale})`;
+    flyer.offsetWidth;
+    flyer.style.transition = `transform ${moveMs}ms ${moveEase}, border-radius ${moveMs}ms ${moveEase}`;
     flyer.style.borderRadius = "2px";
-    placeFlyer(to);
+    flyer.style.transform = `translate(${to.left}px, ${to.top}px) scale(1)`;
     window.setTimeout(() => {
       if (token !== morphToken || !reader.open) return;
       reader.classList.add("is-bloom");
@@ -381,8 +428,11 @@ function playMorph(sourceImg) {
       if (token !== morphToken || !reader.open) return;
       flyer.hidden = true;
       flyer.style.transition = "none";
+      flyer.style.transform = "none";
       reader.classList.remove("is-morphing");
       reader.classList.add("is-bloom");
+      const shown = activeItem();
+      if (shown) preloadAround(shown);
       window.setTimeout(() => {
         if (token !== morphToken) return;
         clearBloom();
@@ -408,7 +458,7 @@ function openReader(id, sourceImg) {
   setMode(state.mode || "both");
   fillReader();
   if (morph) playMorph(sourceImg);
-  const nextHash = "#/prompts/" + encodeURIComponent(id);
+  const nextHash = sectionHash(id);
   if (location.hash !== nextHash) location.hash = nextHash;
 }
 
@@ -421,6 +471,7 @@ function closeReader(force) {
   const flyer = $("morph-flyer");
   flyer.hidden = true;
   flyer.style.transition = "none";
+  flyer.style.transform = "none";
   reader.classList.remove("is-morphing");
   clearBloom();
   if (reduce) {
@@ -509,6 +560,7 @@ async function boot() {
   } else {
     await loadGallery();
   }
+  galleryReady = true;
   showBanner();
 }
 
@@ -570,7 +622,7 @@ async function translateOne(id, force) {
 }
 
 async function translateMissing() {
-  const ids = state.items.filter((item) => item.positive && !hasTranslation(item)).map((item) => item.id);
+  const ids = scopedItems().filter((item) => item.positive && !hasTranslation(item)).map((item) => item.id);
   if (!ids.length) {
     toast("没有待翻译的图片");
     return;
@@ -707,8 +759,8 @@ function bind() {
     resetZoom();
     stopMorph();
     if (document.fullscreenElement === $("reader")) document.exitFullscreen().catch(() => {});
-    if (/^#\/prompts\//.test(location.hash) || location.hash.startsWith("#item=")) {
-      history.replaceState(null, "", location.pathname + location.search + "#/prompts");
+    if (location.hash.startsWith("#/" + state.sectionId + "/") || location.hash.startsWith("#item=")) {
+      history.replaceState(null, "", location.pathname + location.search + sectionHash());
     }
   });
   $("prev-item").addEventListener("click", () => step(-1));
@@ -857,22 +909,22 @@ function bind() {
   });
   let dragDepth = 0;
   window.addEventListener("dragenter", (event) => {
-    if (Site.current() !== "prompts") return;
+    if (!inGallery()) return;
     if (![...event.dataTransfer.items].some((item) => item.kind === "file")) return;
     dragDepth += 1;
     $("drop").hidden = false;
   });
   window.addEventListener("dragover", (event) => {
-    if (Site.current() !== "prompts") return;
+    if (!inGallery()) return;
     if ([...event.dataTransfer.items].some((item) => item.kind === "file")) event.preventDefault();
   });
   window.addEventListener("dragleave", () => {
-    if (Site.current() !== "prompts") return;
+    if (!inGallery()) return;
     dragDepth = Math.max(0, dragDepth - 1);
     if (!dragDepth) $("drop").hidden = true;
   });
   window.addEventListener("drop", (event) => {
-    if (Site.current() !== "prompts") return;
+    if (!inGallery()) return;
     dragDepth = 0;
     $("drop").hidden = true;
     if (event.dataTransfer.files.length) {
@@ -882,23 +934,79 @@ function bind() {
   });
 }
 
-let promptsBoot = null;
+let galleryBoot = null;
+let galleryReady = false;
+let mountedGalleryId = "";
 
-function mountPrompts() {
-  if (!promptsBoot) {
-    bind();
-    promptsBoot = boot().catch((error) => {
-      $("grid").innerHTML = `<div class="empty"><h2>没有打开图库</h2><p>${esc(error.message)}</p></div>`;
-    });
-  }
-  return promptsBoot;
+function inGallery() {
+  return galleryIds.has(Site.current());
 }
 
-function leavePrompts() {
+function sectionHash(id) {
+  const base = "#/" + (state.sectionId || "prompts");
+  return id ? base + "/" + encodeURIComponent(id) : base;
+}
+
+function fillFoot(text) {
+  const foot = document.querySelector("#view-prompts .foot");
+  if (!foot) return;
+  const source = String(text || "");
+  const marker = "data";
+  const index = source.indexOf(marker);
+  foot.replaceChildren();
+  if (index < 0) {
+    foot.textContent = source;
+    return;
+  }
+  foot.append(document.createTextNode(source.slice(0, index)));
+  const code = document.createElement("code");
+  code.textContent = marker;
+  foot.append(code);
+  foot.append(document.createTextNode(source.slice(index + marker.length)));
+}
+
+function applySection(config) {
+  const nextId = config.id || "prompts";
+  const switching = Boolean(mountedGalleryId && mountedGalleryId !== nextId);
+  sectionConfig = config;
+  state.scope = config.scope === "own" ? "own" : "all";
+  state.sectionId = nextId;
+  mountedGalleryId = nextId;
+  const root = $("view-prompts");
+  const title = $("gallery-title");
+  if (title) title.textContent = config.title || "";
+  fillFoot(config.foot);
+  const restore = $("restore-samples");
+  if (restore) restore.hidden = state.scope === "own";
+  if (!switching) return;
+  state.query = "";
+  state.filter = "all";
+  const search = $("search");
+  if (search) search.value = "";
+  root.querySelectorAll("[data-filter]").forEach((node) => {
+    node.classList.toggle("is-on", node.dataset.filter === "all");
+  });
+}
+
+function mountGallery(config) {
+  applySection(config);
+  if (!galleryBoot) {
+    bind();
+    galleryBoot = boot().catch((error) => {
+      $("grid").innerHTML = `<div class="empty"><h2>没有打开图库</h2><p>${esc(error.message)}</p></div>`;
+    });
+  } else if (state.health) {
+    render();
+    showBanner();
+  }
+  return galleryBoot;
+}
+
+function leaveGallery() {
   $("drop").hidden = true;
   const reader = $("reader");
   if (reader.open && !confirmLeave()) {
-    const nextHash = state.activeId ? "#/prompts/" + encodeURIComponent(state.activeId) : "#/prompts";
+    const nextHash = state.activeId ? sectionHash(state.activeId) : sectionHash();
     if (location.hash !== nextHash) location.hash = nextHash;
     return false;
   }
@@ -916,16 +1024,40 @@ function openFromRoute(rest) {
   const id = rest && rest[0] ? rest[0] : "";
   if (!id) {
     if ($("reader").open && !closeReader(false)) {
-      const nextHash = "#/prompts/" + encodeURIComponent(state.activeId);
+      const nextHash = sectionHash(state.activeId);
       if (location.hash !== nextHash) location.hash = nextHash;
     }
     return;
   }
   if (state.activeId === id && $("reader").open) return;
-  if (state.items.some((item) => item.id === id)) openReader(id);
+  if (scopedItems().some((item) => item.id === id)) {
+    openReader(id);
+    return;
+  }
+  if (!galleryReady) return;
+  if (location.hash !== sectionHash()) {
+    history.replaceState(null, "", location.pathname + location.search + sectionHash());
+  }
 }
 
-Site.register({
+function gallerySection(config) {
+  galleryIds.add(config.id);
+  return {
+    id: config.id,
+    mark: config.mark,
+    eyebrow: config.eyebrow,
+    title: config.title,
+    navLabel: config.navLabel,
+    summary: config.summary,
+    order: config.order,
+    element: "view-prompts",
+    mount() { return mountGallery(config); },
+    unmount: leaveGallery,
+    onRoute(_ctx, rest) { openFromRoute(rest); },
+  };
+}
+
+Site.register(gallerySection({
   id: "prompts",
   mark: "词",
   eyebrow: "AI 图片提示词",
@@ -933,8 +1065,8 @@ Site.register({
   navLabel: "提示词",
   summary: "看图，读出提示词，译成中文，译文可以改。",
   order: 10,
-  element: "view-prompts",
-  mount: mountPrompts,
-  unmount: leavePrompts,
-  onRoute(_ctx, rest) { openFromRoute(rest); },
-});
+  scope: "all",
+  foot: "图片和修改写在这台机器的 data 目录。原文从图片元数据读取，中文由百度翻译生成，译文可以随时改。",
+  emptyTitle: "图库还是空的",
+  emptyBody: "添加 PNG、JPEG 或 WebP。ComfyUI 和 WebUI 写在图片里的提示词会被读出来。",
+}));

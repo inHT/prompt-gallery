@@ -35,10 +35,8 @@
 #lora-reader .stage-info { transition: opacity 0.36s ease; }
 #lora-reader.is-morphing .stage-blur,
 #lora-reader.is-morphing .stage-shade,
-#lora-reader.is-morphing .sheet,
 #lora-reader.is-bloom .stage-blur,
-#lora-reader.is-bloom .stage-shade,
-#lora-reader.is-bloom .sheet {
+#lora-reader.is-bloom .stage-shade {
   --bloom: var(--bloom-from);
   opacity: 0;
   -webkit-mask-image: radial-gradient(circle at var(--ox, 50%) var(--oy, 50%), #000 calc(var(--bloom) - 160px), transparent var(--bloom));
@@ -46,8 +44,7 @@
   transition: none;
 }
 #lora-reader.is-bloom .stage-blur,
-#lora-reader.is-bloom .stage-shade,
-#lora-reader.is-bloom .sheet {
+#lora-reader.is-bloom .stage-shade {
   --bloom: var(--bloom-end);
   opacity: 1;
   transition: --bloom 0.64s cubic-bezier(0.22, 0.55, 0.2, 1);
