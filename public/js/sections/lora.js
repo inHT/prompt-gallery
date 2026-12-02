@@ -224,12 +224,12 @@
     const flyer = document.getElementById("lora-flyer");
     morphToken += 1;
     const token = morphToken;
-    const from = sourceImg.getBoundingClientRect();
+    const from = (sourceImg.closest(".thumb") || sourceImg).getBoundingClientRect();
     flyer.hidden = false;
     flyer.src = sourceImg.currentSrc || sourceImg.src;
     flyer.style.transition = "none";
     flyer.style.objectFit = "cover";
-    flyer.style.borderRadius = "18px";
+    flyer.style.borderRadius = "12px";
     placeFlyer(from);
     flyer.offsetWidth;
     const moveMs = 340;
@@ -252,7 +252,7 @@
       flyer.style.width = to.width + "px";
       flyer.style.height = to.height + "px";
       flyer.style.transformOrigin = "0 0";
-      flyer.style.borderRadius = (18 / flight.scale) + "px";
+      flyer.style.borderRadius = (12 / flight.scale) + "px";
       flyer.style.transform = `translate(${flight.startX}px, ${flight.startY}px) scale(${flight.scale})`;
       flyer.offsetWidth;
       flyer.style.transition = `transform ${moveMs}ms ${moveEase}, border-radius ${moveMs}ms ${moveEase}`;

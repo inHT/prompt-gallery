@@ -19,7 +19,7 @@
  *
  * ctx.toast(文字)、ctx.setFoot(文字)、ctx.navigate(板块id)、ctx.signal
  * 离开板块时 signal 会中止。按钮、卡片、空态沿用 app.css 里的 .btn .chip .card .empty .note。
- * 进入板块时壳会播放和阅读器同一条缓动的上浮动画。
+ * 导航是左侧 Dock。进入板块时先淡出上一页，再让新页面和卡片错开上浮。
  */
 const Site = (() => {
   const sections = [];
@@ -72,8 +72,26 @@ const Site = (() => {
     return { name: parts[0], rest: parts.slice(1) };
   }
 
+  const ICONS = {
+    home: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/>',
+    prompts: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="m8 15 2.2-2.2a1 1 0 0 1 1.4 0L14 15l1.2-1.2a1 1 0 0 1 1.4 0L20 17"/><circle cx="9" cy="9" r="1"/>',
+    mine: '<circle cx="12" cy="9" r="3"/><path d="M6.5 19.2c1.1-2.5 3-3.7 5.5-3.7s4.4 1.2 5.5 3.7"/>',
+    lora: '<path d="m12 3 8 4.5-8 4.5L4 7.5 12 3z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16.5 8 4.5 8-4.5"/>',
+  };
+
+  function icon(id) {
+    const body = ICONS[id] || '<rect x="5" y="5" width="14" height="14" rx="3"/>';
+    return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
   function renderNav(currentId) {
     const nav = document.getElementById("site-nav");
+    const brand = document.querySelector(".dock-brand");
+    if (brand) {
+      brand.classList.toggle("is-on", currentId === "home");
+      if (currentId === "home") brand.setAttribute("aria-current", "page");
+      else brand.removeAttribute("aria-current");
+    }
     const links = [{ id: "home", label: "首页", href: "#/" }].concat(sections.map((section) => ({
       id: section.id,
       label: section.navLabel || section.title || section.id,
@@ -81,12 +99,13 @@ const Site = (() => {
     })));
     nav.innerHTML = links.map((link) => {
       const on = link.id === currentId;
-      return `<a href="${link.href}" class="${on ? "is-on" : ""}"${on ? ' aria-current="page"' : ""}>${esc(link.label)}</a>`;
+      return `<a href="${link.href}" class="dock-item${on ? " is-on" : ""}" aria-label="${esc(link.label)}"${on ? ' aria-current="page"' : ""}><span class="dock-ico">${icon(link.id)}</span><span class="dock-tip" aria-hidden="true">${esc(link.label)}</span></a>`;
     }).join("");
   }
 
   function renderHome() {
     const grid = document.getElementById("home-grid");
+    const chev = `<svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
     const cards = sections.map((section) => `<a class="section-card" href="#/${encodeURIComponent(section.id)}">
       <span class="mark" aria-hidden="true">${esc(section.mark || "板")}</span>
       <div class="section-copy">
@@ -94,6 +113,7 @@ const Site = (() => {
         <h2>${esc(section.navLabel || section.title || section.id)}</h2>
         <p class="section-summary">${esc(section.summary || "")}</p>
       </div>
+      ${chev}
     </a>`).join("");
     grid.innerHTML = cards + `<article class="section-card is-reserved">
       <span class="mark mark-ghost" aria-hidden="true">+</span>
@@ -106,13 +126,25 @@ const Site = (() => {
   }
 
   function reveal(node) {
-    document.querySelectorAll(".view").forEach((view) => {
-      view.hidden = view !== node;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const previous = [...document.querySelectorAll(".view")].filter((view) => !view.hidden && view !== node);
+    previous.forEach((view) => {
       view.classList.remove("is-entering");
+      view.classList.add("is-leaving");
     });
     node.hidden = false;
+    node.classList.remove("is-leaving");
     void node.offsetWidth;
     node.classList.add("is-entering");
+    const finish = () => {
+      previous.forEach((view) => {
+        if (view === node) return;
+        view.hidden = true;
+        view.classList.remove("is-leaving", "is-entering");
+      });
+    };
+    if (reduce || !previous.length) finish();
+    else window.setTimeout(finish, 200);
   }
 
   function makeContext() {
@@ -235,7 +267,108 @@ const Site = (() => {
     sync();
   }
 
+  const THEME_KEY = "prompt-gallery-theme";
+
+  function savedTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === "light" || saved === "dark" ? saved : "";
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function resolveTheme(saved) {
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    const button = document.getElementById("theme-toggle");
+    if (button) button.setAttribute("aria-label", theme === "dark" ? "切换到浅色" : "切换到深色");
+    placeLiquids();
+  }
+
+  function bindTheme() {
+    const button = document.getElementById("theme-toggle");
+    applyTheme(resolveTheme(savedTheme()));
+    if (!button) return;
+    button.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      try { localStorage.setItem(THEME_KEY, next); } catch (_error) {}
+      applyTheme(next);
+    });
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (!savedTheme()) applyTheme(resolveTheme(""));
+    });
+  }
+
+  function placeLiquids() {
+    document.querySelectorAll(".filters, .modes").forEach((group) => {
+      const active = group.querySelector(".is-on");
+      let indicator = group.querySelector(":scope > .liquid");
+      if (!indicator) {
+        indicator = document.createElement("span");
+        indicator.className = "liquid";
+        indicator.setAttribute("aria-hidden", "true");
+        group.prepend(indicator);
+      }
+      if (!active || !active.offsetWidth) {
+        indicator.style.opacity = "0";
+        return;
+      }
+      indicator.style.opacity = "1";
+      indicator.style.width = active.offsetWidth + "px";
+      indicator.style.height = active.offsetHeight + "px";
+      indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+    });
+  }
+
+  function bindLiquid() {
+    const sync = () => placeLiquids();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class", "hidden", "open"],
+    });
+    window.addEventListener("resize", sync);
+    window.addEventListener("load", sync);
+    sync();
+  }
+
+  function bindDock() {
+    const dock = document.getElementById("dock");
+    if (!dock) return;
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const targets = () => [...dock.querySelectorAll(".dock-item, .dock-brand")];
+    dock.addEventListener("pointermove", (event) => {
+      if (!fine.matches || reduce.matches) return;
+      const box = dock.getBoundingClientRect();
+      const bar = box.width > box.height;
+      targets().forEach((item) => {
+        const rect = item.getBoundingClientRect();
+        const center = bar ? rect.left + rect.width / 2 : rect.top + rect.height / 2;
+        const pointer = bar ? event.clientX : event.clientY;
+        const dist = Math.abs(pointer - center);
+        const reach = 92;
+        const scale = dist >= reach ? 1 : 1 + (1 - dist / reach) * 0.34;
+        item.style.transform = scale === 1 ? "" : `scale(${scale.toFixed(3)})`;
+      });
+    });
+    dock.addEventListener("pointerleave", () => {
+      targets().forEach((item) => { item.style.transform = ""; });
+    });
+  }
+
   function start() {
+    bindTheme();
+    bindDock();
+    bindLiquid();
     bindToTop();
     window.addEventListener("hashchange", () => { showRoute(parseHash()); });
     showRoute(parseHash());
